@@ -14,7 +14,7 @@
 
 | 플러그인 | 하는 일 | 설치 |
 |---|---|---|
-| [웹사이트 제작팩](plugins/website) | 말로 설명하면 AI 에이전트 여러 명이 커서로 사이트를 만들고 Vercel에 배포 | `/plugin install website@claudian` |
+| [웹사이트 제작팩](plugins/website) | 만들고 싶은 사이트를 적으면 AI 에이전트 여러 명이 커서로 사이트를 만들고 Vercel에 배포 | `/plugin install website@claudian` |
 
 설치한 뒤에는 클로드 코드를 종료했다가 다시 실행해 주세요.
 
