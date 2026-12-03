@@ -1,0 +1,23 @@
+# claudian 플러그인
+
+[claudian.kr](https://claudian.kr)에서 만든 클로드 코드 플러그인입니다. 무료로 쓸 수 있어요.
+
+## 설치
+
+클로드 코드에서 저장소를 한 번 추가합니다.
+
+```
+/plugin marketplace add claudian-kr/plugins
+```
+
+그다음 쓰고 싶은 플러그인을 설치합니다.
+
+| 플러그인 | 하는 일 | 설치 |
+|---|---|---|
+| [웹사이트 제작팩](plugins/website) | 말로 설명하면 AI 에이전트 여러 명이 커서로 사이트를 만들고 Vercel에 배포 | `/plugin install website@claudian` |
+
+설치한 뒤에는 클로드 코드를 껐다가 다시 켜 주세요.
+
+## 문의
+
+인스타그램 클로디언(claudian)으로 DM 주세요.

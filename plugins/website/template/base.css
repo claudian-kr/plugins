@@ -1,0 +1,50 @@
+/* base layer. Each site sets its look in theme.css (variables below) and section HTML. */
+:root{--bg:#F4F1EA;--paper:#FBF9F4;--ink:#1D1A17;--mute:#6B635A;--line:#E2DCD1;--accent:#C15F3C;--accent-2:#E8B86B;
+ --font:"Pretendard",system-ui,sans-serif;--display:"MaruBuri",Georgia,serif;--radius:4px;--wrap:1180px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html.building{scroll-behavior:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--font);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:inherit}
+.wrap{width:min(var(--wrap),100% - 40px);margin-inline:auto}
+.display{font-family:var(--display);font-weight:400;letter-spacing:-.02em;line-height:1.12}
+.eyebrow{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+.mute{color:var(--mute)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border:1px solid var(--ink);border-radius:var(--radius);font-size:14px;font-weight:500;letter-spacing:.06em;text-decoration:none;background:transparent;color:var(--ink);transition:background .25s,color .25s}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.btn.solid::after{content:"→"}
+.btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.band{padding-block:clamp(72px,11vw,150px);position:relative}
+.grid{display:grid;gap:24px}
+.obj3d{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+[data-3d]{position:relative}
+
+/* sections arriving live */
+.slot{position:relative;isolation:isolate}
+.slot.fresh{animation:arrive .9s cubic-bezier(.2,.7,.2,1)}
+@keyframes arrive{from{opacity:0;filter:blur(10px);transform:translateY(14px)}to{opacity:1;filter:none;transform:none}}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+
+/* placeholders before an agent fills a section */
+.sk{width:min(var(--wrap),100% - 40px);margin:0 auto;display:grid;gap:14px;padding:40px 0}
+.sk i{display:block;height:18px;border-radius:6px;background:linear-gradient(90deg,rgba(60,50,40,.10) 0,rgba(255,255,255,.5) 40%,rgba(60,50,40,.10) 80%);background-size:300% 100%;animation:sk 1.6s linear infinite}
+.sk-block{min-height:46vh;align-content:center}
+.sk-block i:nth-child(1){height:54px;width:58%}
+.sk-block i:nth-child(2){width:72%}
+.sk-block i:nth-child(3){width:40%}
+.sk-nav{grid-auto-flow:column;justify-content:space-between;padding:22px 0;min-height:0}
+.sk-nav i{width:120px;height:22px}
+@keyframes sk{to{background-position:-300% 0}}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.slot.fresh{animation:none}}
+
+/* studio build mode: sketch → typed → painted */
+.slot.empty,.slot.raw{background-color:#EEECE6;background-image:linear-gradient(rgba(60,50,40,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(60,50,40,.06) 1px,transparent 1px);background-size:24px 24px}
+.raw *:not(.pt){color:#4d4943!important;background:transparent!important;border-color:rgba(60,50,40,.28)!important;box-shadow:none!important;text-shadow:none!important}
+.raw [data-b]:not(.pt){outline:1px dashed rgba(60,50,40,.32);outline-offset:4px}
+.building .slot *{transition:color .45s,background-color .45s,border-color .45s,opacity .25s}
+.building .rv{opacity:1;transform:none}
+.bq{opacity:0!important}
+.slot .un.un.un{color:transparent!important}
+.slot>canvas.paintc{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;transition:opacity .9s}

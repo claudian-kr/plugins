@@ -1,0 +1,8 @@
+{
+  "name": "claudian",
+  "owner": { "name": "claudian", "url": "https://claudian.kr" },
+  "metadata": { "description": "클로디언(claudian.kr)이 만든 무료 클로드 코드 플러그인 모음" },
+  "plugins": [
+    { "name": "website", "source": "./plugins/website", "description": "웹사이트 제작팩 — 말로 설명하면 AI 에이전트 여러 명이 커서로 사이트를 만들고 Vercel에 배포합니다" }
+  ]
+}

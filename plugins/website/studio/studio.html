@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claudian Studio</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:Pretendard,system-ui,sans-serif}
+#site{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
+#layer{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.cur{position:absolute;left:0;top:0;will-change:transform;transition:opacity .35s;z-index:3;opacity:0}
+.cur svg{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3));transform-origin:2px 2px;transition:transform .12s}
+.cur.press svg{transform:scale(.8)}
+.cur .tag{position:absolute;left:16px;top:18px;padding:4px 9px 5px;border-radius:7px;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.2);letter-spacing:-.01em}
+.cur .tag small{display:block;font-weight:500;font-size:11px;opacity:.88;margin-top:1px}
+.cur .tag small:empty{display:none}
+.ring{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid;animation:ring .5s ease-out forwards;z-index:2}
+@keyframes ring{to{transform:scale(3.6);opacity:0}}
+.box{position:absolute;border:1.5px solid;border-radius:3px;transition:opacity .25s;z-index:1}
+.box b{position:absolute;left:-1.5px;top:-20px;font:600 11px/1 Pretendard,sans-serif;color:#fff;padding:4px 6px;border-radius:4px 4px 4px 0;white-space:nowrap}
+.sel{position:absolute;border:1.5px solid;z-index:1;transition:opacity .25s}
+.caret{position:absolute;width:2px;border-radius:1px;z-index:2;animation:blink .9s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#hud{position:fixed;left:16px;bottom:16px;z-index:6;display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:10px;background:rgba(20,18,16,.8);color:#fff;font-size:12px;backdrop-filter:blur(10px)}
+#hud i{width:7px;height:7px;border-radius:50%;background:#5BD67A;animation:pulse 1.6s infinite}
+#hud.idle i{background:#999;animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 8px #5BD67A00}0%{box-shadow:0 0 0 0 #5BD67A88}}
+.clean #hud{display:none}
+</style>
+</head>
+<body>
+<iframe id="site"></iframe>
+<div id="layer"></div>
+<div id="hud" class="idle"><i></i><span id="hudtx">대기 중</span></div>
+<script type="module">
+/* Every change on the page is made by a cursor:
+   boxes are dragged out, text is typed, colors are brushed on, 3D objects are printed layer by layer.
+   ?film   camera follows the work and agents wait until their spot is on screen
+   ?speed=1.5   faster   ?clean   hide the status chip */
+const Q = new URLSearchParams(location.search);
+const FILM = Q.has("film");
+const SPEED = +(Q.get("speed") || 1);
+if (Q.has("clean")) document.body.classList.add("clean");
+const frame = document.getElementById("site"), layer = document.getElementById("layer"), hud = document.getElementById("hud"), hudtx = document.getElementById("hudtx");
+const PALETTE = ["#F25C54", "#3D7BF5", "#16A37F", "#9B5DE5", "#F29E1F", "#E8457F", "#0FA3B1", "#D96C2C", "#4C9F38", "#B5179E"];
+const agents = new Map();
+const win = () => { try { return frame.contentWindow; } catch { return null; } };
+const doc = () => { try { return frame.contentDocument; } catch { return null; } };
+const site = () => win() && win().__site;
+const vh = () => innerHeight, vw = () => innerWidth;
+const now = () => performance.now();
+const sleep = ms => new Promise(r => setTimeout(r, ms / SPEED));
+const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+const until = async f => { while (!f()) await nextFrame(); };
+const easeIO = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+let themeReady = false, sawWork = false, showcased = false;
+const pendingPaint = [];
+const cam = { manual: null };
+
+/* ---------- agents ---------- */
+function makeAgent(name) {
+  const color = PALETTE[agents.size % PALETTE.length];
+  const el = document.createElement("div"); el.className = "cur";
+  el.innerHTML = `<svg width="22" height="24" viewBox="0 0 22 24"><path d="M2 2 L2 20 L7 15.5 L10.6 22.4 L13.6 21 L10.1 14.3 L17 14.2 Z" fill="${color}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><div class="tag" style="background:${color}">${name}<small></small></div>`;
+  layer.appendChild(el);
+  const side = agents.size % 4;
+  const start = [[-40, vh() * .3], [vw() + 40, vh() * .4], [vw() * .6, -40], [vw() * .3, vh() + 40]][side];
+  const caret = document.createElement("div"); caret.className = "caret"; caret.style.background = color; caret.style.display = "none"; layer.appendChild(caret);
+  const box = document.createElement("div"); box.className = "box"; box.style.borderColor = color; box.style.opacity = 0; box.innerHTML = `<b style="background:${color}"></b>`; layer.appendChild(box);
+  const a = { name, color, el, tag: el.querySelector("small"), caretEl: caret, boxEl: box, x: start[0], y: start[1], vx: 0, vy: 0, tx: start[0], ty: start[1],
+    follow: null, arrive: null, stiff: false, target: null, note: "", queue: [], busy: false, wantsDone: false, doneAt: 0, doneNote: "", leaving: 0,
+    focus: null, boxOn: null, caretFn: null, sel: null, brush: null, nextWander: 0 };
+  agents.set(name, a); return a;
+}
+const say = (a, t) => { a.tag.textContent = t || ""; };
+function press(a) {
+  const r = document.createElement("div"); r.className = "ring"; r.style.borderColor = a.color;
+  r.style.left = a.x + "px"; r.style.top = a.y + "px"; layer.appendChild(r); setTimeout(() => r.remove(), 520);
+  a.el.classList.add("press"); setTimeout(() => a.el.classList.remove("press"), 130);
+}
+function goTo(a, fn, tol = 9) { a.follow = fn; return new Promise(r => { a.arrive = { fn, tol, r, t0: now() }; }); }
+const lastOwner = new Map();
+function agentFor(target) {
+  for (const a of agents.values()) if (a.target === target && !a.leaving) return a;
+  if (target.startsWith("3d:")) for (const a of agents.values()) if (a.target && a.target.startsWith("3d:") && !a.leaving) return a;
+  const owner = lastOwner.get(target) || (target.startsWith("3d:") && lastOwner.get("3d:*"));
+  if (owner) return agents.get(owner) || makeAgent(owner);
+  return agents.get("에이전트") || makeAgent("에이전트");
+}
+function give(a, job) { a.queue.push(job); a.leaving = 0; run(a); updateHud(); }
+async function run(a) {
+  if (a.busy) return; a.busy = true; sawWork = true;
+  while (a.queue.length) {
+    const job = a.queue.shift();
+    try { await JOBS[job.kind](a, job); } catch (e) { console.warn(job.kind, e); }
+    a.follow = a.arrive = a.focus = a.caretFn = a.sel = a.brush = a.boxOn = null; a.stiff = false;
+  }
+  a.busy = false; say(a, a.wantsDone ? (a.doneNote || "완료") : a.note); updateHud();
+}
+
+/* in film mode an agent waits until its spot is on screen */
+async function inView(a, rectFn) {
+  a.focus = rectFn;
+  if (!FILM) return;
+  for (;;) {
+    const r = rectFn(); if (!r || (r.width === 0 && r.height === 0)) { a.waiting = false; return; }
+    const w = win(), sy = w.scrollY, max = w.document.documentElement.scrollHeight - vh();
+    const topOk = r.top >= Math.min(30, r.top + sy) - 1, botOk = r.bottom <= vh() - 30 || (sy >= max - 2 && r.bottom <= vh() + 1);
+    if ((topOk && botOk) || (r.top < vh() - 60 && r.bottom > 40 && (r.height > vh() * .5 || r.bottom < vh() + r.height * .4))) return;
+    a.waiting = true;
+    a.follow = () => { const q = rectFn(); return q && { x: Math.min(vw() - 80, Math.max(40, q.left + q.width / 2)), y: q.top < 0 ? 64 : vh() - 64 }; };   // parked at the screen edge, toward its spot
+    await sleep(90);
+  }
+  a.waiting = false;
+}
+const boxLabel = (a, el, label) => { a.boxOn = el; a.boxEl.querySelector("b").textContent = `${a.name} · ${label}`; };
+
+/* ---------- jobs ---------- */
+const JOBS = {
+  async section(a, { el, id, blocks, paint }) {
+    for (const b of blocks) {
+      if (!b.isConnected) continue;
+      const R = () => b.getBoundingClientRect(), r0 = R();
+      if (!r0.width && !r0.height) { b.classList.remove("bq"); continue; }   // hidden on this screen size
+      await inView(a, R);
+      if (b.dataset.b === "text") await typeBlock(a, b, id); else await dragBlock(a, b, id);
+    }
+    if (paint && el.isConnected) { if (themeReady) await JOBS.paint(a, { el }); else pendingPaint.push(el); }
+  },
+
+  async paint(a, { el }) {
+    const d = el.ownerDocument; let cv = el.querySelector(":scope>canvas.paintc");
+    if (!cv) { cv = d.createElement("canvas"); cv.className = "paintc"; el.prepend(cv); }
+    const W = el.clientWidth, H = el.clientHeight; cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d"), color = getComputedStyle(d.body).backgroundColor;
+    const R = Math.max(70, Math.min(150, H / 4));
+    const items = [...el.querySelectorAll("*")].filter(n => n !== cv && !n.closest("canvas")).map(n => ({ n, r: n.getBoundingClientRect() }));
+    const sr0 = el.getBoundingClientRect();
+    items.forEach(it => { it.cx = it.r.left - sr0.left + it.r.width / 2; it.cy = it.r.top - sr0.top + it.r.height / 2; });
+    const rows = []; for (let y = Math.min(R * .75, H / 2); y < H - R * .4 || !rows.length; y += R * 1.45) rows.push(y);
+    say(a, "칠하는 중"); boxLabel(a, el, "색");
+    a.brush = { el, ctx, R, color, items, last: null };
+    for (let i = 0; i < rows.length; i++) {
+      const y = rows[i], dir = i % 2 ? -1 : 1, x0 = dir > 0 ? -R * .2 : W + R * .2, x1 = dir > 0 ? W + R * .2 : -R * .2;
+      const P = (x, yy) => { const s = el.getBoundingClientRect(); return { x: s.left + x, y: s.top + yy }; };
+      await inView(a, () => { const s = el.getBoundingClientRect(); return { top: s.top + y - R * .5, bottom: s.top + y + R * .5, height: R, left: s.left, width: W }; });
+      a.brush.on = false; await goTo(a, () => P(x0, y), 24); a.brush.last = null; a.brush.on = true; a.stiff = true;
+      const t0 = now(), dur = Math.abs(x1 - x0) / (2600 * SPEED) * 1000;
+      a.follow = () => { const k = Math.min(1, (now() - t0) / dur); return P(x0 + (x1 - x0) * easeIO(k), y + Math.sin(k * 9) * R * .12); };
+      await until(() => now() - t0 > dur); await goTo(a, () => P(x1, y), 30);
+      a.brush.on = false;
+    }
+    a.brush = null; a.stiff = false;
+    // finish the coat, then hand over to the real background
+    for (let k = 0; k <= 8; k++) { ctx.globalAlpha = .25; ctx.fillStyle = color; ctx.fillRect(0, 0, W, H); await sleep(30); }
+    ctx.globalAlpha = 1; ctx.fillRect(0, 0, W, H);
+    items.forEach(it => it.n.classList.add("pt"));
+    el.classList.remove("raw"); el.__painted = true;
+    await sleep(350); cv.style.opacity = 0; setTimeout(() => cv.remove(), 1000);
+  },
+
+  async object(a, { el }) {
+    a.waiting = true; a.follow = () => { const r = el.getBoundingClientRect(); return { x: Math.min(vw() - 80, Math.max(40, r.left + r.width / 2)), y: Math.min(vh() - 64, Math.max(64, r.top + r.height / 2)) }; };
+    await until(() => !el.isConnected || !el.classList.contains("bq"));
+    a.waiting = false;
+    if (!el.isConnected) return;
+    const R = () => el.getBoundingClientRect();
+    await inView(a, R);
+    boxLabel(a, el, "3D " + el.dataset["3d"]);
+    await goTo(a, () => { const r = R(); return { x: r.left + r.width / 2, y: r.top + r.height * .8 }; }, 30);
+    press(a); say(a, a.note || "3D 모델링"); a.stiff = true;
+    a.follow = () => el.__tip || null;
+    let n = 0; const tick = setInterval(() => { if (++n % 3 === 0) press(a); }, 260 / SPEED);
+    await site().build3D(el, a.color, SPEED);
+    clearInterval(tick); a.stiff = false; press(a);
+  },
+};
+
+async function dragBlock(a, b, id) {
+  const R = () => b.getBoundingClientRect(), r0 = R();
+  if (r0.width < 6 || r0.height < 6) { b.classList.remove("bq"); return; }
+  boxLabel(a, b, id);
+  await goTo(a, () => { const r = R(); return { x: r.left, y: r.top }; }, 18);
+  press(a); a.stiff = true; a.sel = { R };
+  const t0 = now(), dur = Math.min(560, 240 + (r0.width + r0.height) * .22) / SPEED;
+  a.follow = () => { const r = R(), k = easeIO(Math.min(1, (now() - t0) / dur)); return { x: r.left + r.width * k, y: r.top + r.height * k }; };
+  await until(() => now() - t0 > dur); await goTo(a, () => { const r = R(); return { x: r.right, y: r.bottom }; }, 14);
+  b.classList.remove("bq"); press(a); a.sel = null; a.stiff = false;
+  await sleep(60);
+}
+
+async function typeBlock(a, b, id) {
+  const d = b.ownerDocument, tw = d.createTreeWalker(b, NodeFilter.SHOW_TEXT), segs = [];
+  while (tw.nextNode()) { const n = tw.currentNode; if (n.data.trim()) segs.push({ n, full: n.data, i: 0 }); }
+  segs.forEach(s => { s.un = d.createElement("span"); s.un.className = "un"; s.un.textContent = s.full; s.n.data = ""; s.n.after(s.un); });
+  const total = segs.reduce((t, s) => t + s.full.length, 0);
+  let cur = 0;
+  const caretRect = () => {
+    const s = segs[Math.min(cur, segs.length - 1)], rg = d.createRange();
+    if (s.i > 0) { rg.setStart(s.n, s.i); rg.collapse(true); } else { rg.setStart(s.un.firstChild || s.un, 0); rg.collapse(true); }
+    const rs = rg.getClientRects(); return rs[rs.length - 1] || rg.getBoundingClientRect();
+  };
+  b.classList.remove("bq"); boxLabel(a, b, id); say(a, a.note || "작성 중");
+  await goTo(a, () => { const r = caretRect(); return { x: r.left + 4, y: r.bottom + 2 }; }, 22);
+  a.stiff = true; a.caretFn = caretRect;
+  a.follow = () => { const r = caretRect(); return { x: r.right + 5, y: r.bottom + 2 }; };
+  const dur = Math.max(320, Math.min(1500, total * 38)) / SPEED, t0 = now();
+  let typed = 0;
+  while (typed < total) {
+    await nextFrame();
+    const want = Math.min(total, Math.ceil((now() - t0) / dur * total));
+    while (typed < want && cur < segs.length) {
+      const s = segs[cur]; s.i++; s.n.data = s.full.slice(0, s.i); s.un.textContent = s.full.slice(s.i); typed++;
+      if (s.i >= s.full.length) { s.un.remove(); if (cur < segs.length - 1) cur++; }
+    }
+  }
+  segs.forEach(s => s.un.isConnected && s.un.remove());
+  a.caretFn = null; a.stiff = false;
+  await sleep(70);
+}
+
+/* ---------- events from the site and from agents ---------- */
+function onSite(type, d) {
+  if (type === "section") give(agentFor(d.id), { kind: "section", ...d });
+  else if (type === "object") give(agentFor("3d:" + d.name), { kind: "object", el: d.el });
+}
+function onAgent(m) {
+  if (m.state === "view") { const el = targetEl(m.target); if (el) cam.manual = Math.max(0, el.getBoundingClientRect().top + win().scrollY - (m.note === "top" ? 0 : 40)); return; }
+  const a = agents.get(m.agent) || makeAgent(m.agent);
+  if (m.state === "start") { lastOwner.set(m.target, a.name); if (m.target.startsWith("3d:")) lastOwner.set("3d:*", a.name); a.target = m.target; a.note = m.note || ""; a.wantsDone = false; a.leaving = 0; if (!a.busy) say(a, a.note); }
+  else if (m.state === "done") { a.wantsDone = true; a.doneAt = now(); a.doneNote = m.note || "완료"; if (!a.busy) say(a, a.doneNote); }
+  else if (m.state === "say") { a.note = m.note || ""; if (!a.busy) say(a, a.note); }
+  updateHud();
+}
+function targetEl(target) {
+  const d = doc(); if (!d) return null;
+  const n = CSS.escape(target.replace(/^3d:/, ""));
+  return d.querySelector(`[data-3d="${n}"]`) || d.querySelector(`[data-sec="${n}"]`);
+}
+function onFile(m) {
+  const s = site(), p = m.path;
+  if (!s || p === "index.html" || p === "runtime.js") { themeReady = false; return win().location.reload(); }
+  if (p === "site.json") return s.reloadAll();
+  const sec = p.match(/^sections\/(.+)\.html$/); if (sec) return s.loadSection(sec[1]);
+  const ob = p.match(/^objects\/(.+)\.js$/); if (ob) return s.reloadObject(ob[1]);
+  if (p.endsWith(".css")) {
+    s.reloadCss(p.split("/").pop());
+    if (p === "theme.css") setTimeout(() => {
+      themeReady = true;
+      if (!pendingPaint.length) return;
+      const painter = agentFor("theme");
+      pendingPaint.splice(0).forEach(el => el.isConnected && give(painter, { kind: "paint", el }));
+    }, 400);
+  }
+}
+function updateHud() {
+  const n = [...agents.values()].filter(a => !a.leaving && (a.busy || !a.wantsDone)).length;
+  hud.classList.toggle("idle", !n); hudtx.textContent = n ? `AI 에이전트 ${n}명 작업 중` : "대기 중";
+}
+
+/* ---------- motion ---------- */
+function paintAt(a) {
+  const b = a.brush; if (!b || !b.on) return;
+  const s = b.el.getBoundingClientRect(), x = a.x - s.left, y = a.y - s.top, c = b.ctx;
+  const from = b.last || { x, y };
+  c.globalAlpha = 1; c.strokeStyle = b.color; c.lineCap = "round"; c.lineWidth = b.R * 2;
+  c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(x, y); c.stroke();
+  c.lineWidth = 3; c.globalAlpha = .55;                // bristle edges
+  for (let i = 0; i < 7; i++) { const off = (i / 6 - .5) * 2 * b.R * 1.07, j = (Math.random() - .5) * 6; c.beginPath(); c.moveTo(from.x, from.y + off + j); c.lineTo(x, y + off + j); c.stroke(); }
+  b.last = { x, y };
+  for (const it of b.items) if (!it.done && Math.hypot(it.cx - x, it.cy - y) < b.R * .95) { it.done = true; it.n.classList.add("pt"); }
+}
+
+function installHook() {
+  const w = win(); if (!w || w.__siteHook || !w.document || w.document.readyState === "loading") return;
+  w.__siteHook = onSite; (w.__siteQ || []).splice(0).forEach(([t, d]) => onSite(t, d));
+}
+
+function camera() {
+  const w = win(); if (!w || !w.document || !w.document.documentElement) return;
+  const sy = w.scrollY, max = w.document.documentElement.scrollHeight - vh();
+  let target = null;
+  if (FILM) {
+    let best = Infinity;
+    for (const a of agents.values()) { if (!a.busy || !a.focus) continue; const r = a.focus(); if (r && (r.width || r.height)) best = Math.min(best, r.top + sy); }
+    if (best < Infinity) target = best - vh() * .2;
+  }
+  if (target == null && cam.manual != null) target = cam.manual;
+  if (target == null) return;
+  target = Math.max(0, Math.min(max, target));
+  const next = sy + (target - sy) * Math.min(.2, .06 * SPEED);
+  if (Math.abs(target - sy) > .6) w.scrollTo({ top: next, behavior: "instant" });
+}
+
+function tick() {
+  installHook(); camera();
+  const t = now();
+  for (const a of agents.values()) {
+    if (a.follow) { const p = a.follow(); if (p) { a.tx = p.x; a.ty = p.y; } }
+    if (a.wantsDone && !a.busy && !a.queue.length && t - a.doneAt > 1400 && !a.leaving) { a.leaving = t; updateHud(); }
+    // a cursor is on screen while it has work (also while waiting its turn); idle cursors disappear
+    const show = a.busy && !a.leaving;
+    if (show !== a.shown) {
+      a.shown = show; a.el.style.opacity = show ? 1 : 0;
+      if (show && a.hiddenSince && t - a.hiddenSince > 300) { const p = a.follow && a.follow(); const ex = p ? (p.x < vw() / 2 ? -40 : vw() + 40) : -40; a.x = ex; a.y = p ? p.y : vh() / 2; a.vx = a.vy = 0; }
+      if (!show) a.hiddenSince = t;
+    }
+    if (a.leaving && t - a.leaving > 900) { a.el.remove(); a.caretEl.remove(); a.boxEl.remove(); agents.delete(a.name); updateHud(); continue; }
+    const k = a.stiff ? 520 : 260, dmp = a.stiff ? 44 : 30, dt = 1 / 60;
+    for (let i = 0, n = Math.max(1, Math.round(SPEED * 1.4)); i < n; i++) {
+      a.vx += ((a.tx - a.x) * k - a.vx * dmp) * dt; a.vy += ((a.ty - a.y) * k - a.vy * dmp) * dt;
+      a.x += a.vx * dt; a.y += a.vy * dt;
+    }
+    a.el.style.transform = `translate(${a.x - 2}px,${a.y - 2}px)`;
+    if (a.arrive) { const p = a.arrive.fn(); if (!p || Math.hypot(a.x - p.x, a.y - p.y) < a.arrive.tol || t - a.arrive.t0 > 2200 / SPEED) { const r = a.arrive.r; a.arrive = null; r(); } }
+    paintAt(a);
+    const cr = a.caretFn && a.caretFn();
+    if (cr) Object.assign(a.caretEl.style, { display: "block", left: cr.left + "px", top: cr.top + "px", height: Math.max(12, cr.height) + "px" }); else a.caretEl.style.display = "none";
+    const br = a.boxOn && a.boxOn.isConnected && a.boxOn.getBoundingClientRect();
+    if (br && a.shown) Object.assign(a.boxEl.style, { opacity: 1, left: br.left - 4 + "px", top: br.top - 4 + "px", width: br.width + 8 + "px", height: br.height + 8 + "px" }); else a.boxEl.style.opacity = 0;
+    if (a.sel) {
+      const r = a.sel.R(); if (!a.sel.el) { a.sel.el = document.createElement("div"); a.sel.el.className = "sel"; a.sel.el.style.borderColor = a.color; a.sel.el.style.background = a.color + "1f"; layer.appendChild(a.sel.el); a.selEl = a.sel.el; }
+      Object.assign(a.sel.el.style, { opacity: 1, left: r.left + "px", top: r.top + "px", width: Math.max(0, a.x - r.left) + "px", height: Math.max(0, a.y - r.top) + "px" });
+    } else if (a.selEl) { const s = a.selEl; a.selEl = null; s.style.opacity = 0; setTimeout(() => s.remove(), 300); }
+  }
+  if (FILM && sawWork && !showcased && !agents.size) { showcased = true; showcase(); }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* film ending: a slow pass over the finished site */
+async function showcase() {
+  const w = win(), max = w.document.documentElement.scrollHeight - vh();
+  await sleep(500);
+  const t0 = now(), dur = 5200;
+  while (now() - t0 < dur) { const k = easeIO((now() - t0) / dur); cam.manual = max * k; await nextFrame(); }
+  await sleep(500); cam.manual = 0;
+}
+
+const handle = m => { if (m.kind === "agent") onAgent(m); else if (m.kind === "file") onFile(m); };
+frame.src = "/site/?build";
+const es = new EventSource("/events");
+es.onmessage = e => handle(JSON.parse(e.data));
+
+window.__studio = { agents, onAgent, onFile };
+</script>
+</body>
+</html>
