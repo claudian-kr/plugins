@@ -103,10 +103,12 @@ async function run(a) {
 async function inView(a, rectFn) {
   a.focus = rectFn;
   if (!FILM) return;
+  const tw = now();
   for (;;) {
     const r = rectFn(); if (!r || (r.width === 0 && r.height === 0)) { a.waiting = false; return; }
     const w = win(), sy = w.scrollY, max = w.document.documentElement.scrollHeight - vh();
-    const topOk = r.top >= Math.min(30, r.top + sy) - 1, botOk = r.bottom <= vh() - 30 || (sy >= max - 2 && r.bottom <= vh() + 1);
+    if (sy >= max - 8 && r.top < vh() && now() - tw > 1500) break;   // already at the page end and partly on screen: carry on
+    const topOk = r.top >= Math.min(30, r.top + sy) - 1, botOk = r.bottom <= vh() - 30 || (sy >= max - 8 && r.bottom <= vh() + 1);
     if ((topOk && botOk) || (r.top < vh() - 60 && r.bottom > 40 && (r.height > vh() * .5 || r.bottom < vh() + r.height * .4))) return;
     a.waiting = true;
     a.follow = () => { const q = rectFn(); return q && { x: Math.min(vw() - 80, Math.max(40, q.left + q.width / 2)), y: q.top < 0 ? 64 : vh() - 64 }; };   // parked at the screen edge, toward its spot
@@ -134,20 +136,20 @@ const JOBS = {
     if (!cv) { cv = d.createElement("canvas"); cv.className = "paintc"; el.prepend(cv); }
     const W = el.clientWidth, H = el.clientHeight; cv.width = W; cv.height = H;
     const ctx = cv.getContext("2d"), color = getComputedStyle(d.body).backgroundColor;
-    const R = Math.max(70, Math.min(150, H / 4));
+    const R = Math.max(22, Math.min(40, H / 12));
     const items = [...el.querySelectorAll("*")].filter(n => n !== cv && !n.closest("canvas")).map(n => ({ n, r: n.getBoundingClientRect() }));
     const sr0 = el.getBoundingClientRect();
     items.forEach(it => { it.cx = it.r.left - sr0.left + it.r.width / 2; it.cy = it.r.top - sr0.top + it.r.height / 2; });
-    const rows = []; for (let y = Math.min(R * .75, H / 2); y < H - R * .4 || !rows.length; y += R * 1.45) rows.push(y);
+    const rows = []; for (let y = Math.min(R * .75, H / 2); y < H - R * .4 || !rows.length; y += R * 1.7) rows.push(y);
     say(a, "칠하는 중"); boxLabel(a, el, "색");
     a.brush = { el, ctx, R, color, items, last: null };
     for (let i = 0; i < rows.length; i++) {
       const y = rows[i], dir = i % 2 ? -1 : 1, x0 = dir > 0 ? -R * .2 : W + R * .2, x1 = dir > 0 ? W + R * .2 : -R * .2;
       const P = (x, yy) => { const s = el.getBoundingClientRect(); return { x: s.left + x, y: s.top + yy }; };
-      await inView(a, () => { const s = el.getBoundingClientRect(); return { top: s.top + y - R * .5, bottom: s.top + y + R * .5, height: R, left: s.left, width: W }; });
+      await inView(a, () => { const s = el.getBoundingClientRect(); const t = Math.max(s.top, s.top + y - R * .5), bt = Math.min(s.bottom, s.top + y + R * .5); return { top: t, bottom: bt, height: bt - t, left: s.left, width: W }; });
       a.brush.on = false; await goTo(a, () => P(x0, y), 24); a.brush.last = null; a.brush.on = true; a.stiff = true;
-      const t0 = now(), dur = Math.abs(x1 - x0) / (2600 * SPEED) * 1000;
-      a.follow = () => { const k = Math.min(1, (now() - t0) / dur); return P(x0 + (x1 - x0) * easeIO(k), y + Math.sin(k * 9) * R * .12); };
+      const t0 = now(), dur = Math.abs(x1 - x0) / (1900 * SPEED) * 1000;
+      a.follow = () => { const k = Math.min(1, (now() - t0) / dur); return P(x0 + (x1 - x0) * easeIO(k), y + Math.sin(k * 7) * R * .18); };
       await until(() => now() - t0 > dur); await goTo(a, () => P(x1, y), 30);
       a.brush.on = false;
     }
@@ -267,9 +269,9 @@ function paintAt(a) {
   c.globalAlpha = 1; c.strokeStyle = b.color; c.lineCap = "round"; c.lineWidth = b.R * 2;
   c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(x, y); c.stroke();
   c.lineWidth = 3; c.globalAlpha = .55;                // bristle edges
-  for (let i = 0; i < 7; i++) { const off = (i / 6 - .5) * 2 * b.R * 1.07, j = (Math.random() - .5) * 6; c.beginPath(); c.moveTo(from.x, from.y + off + j); c.lineTo(x, y + off + j); c.stroke(); }
+  for (let i = 0; i < 5; i++) { const off = (i / 4 - .5) * 2 * b.R * 1.05, j = (Math.random() - .5) * 6; c.beginPath(); c.moveTo(from.x, from.y + off + j); c.lineTo(x, y + off + j); c.stroke(); }
   b.last = { x, y };
-  for (const it of b.items) if (!it.done && Math.hypot(it.cx - x, it.cy - y) < b.R * .95) { it.done = true; it.n.classList.add("pt"); }
+  for (const it of b.items) if (!it.done && Math.hypot(it.cx - x, it.cy - y) < b.R * 1.6) { it.done = true; it.n.classList.add("pt"); }
 }
 
 function installHook() {
@@ -289,7 +291,8 @@ function camera() {
   if (target == null && cam.manual != null) target = cam.manual;
   if (target == null) return;
   target = Math.max(0, Math.min(max, target));
-  const next = sy + (target - sy) * Math.min(.2, .06 * SPEED);
+  let next = sy + (target - sy) * Math.min(.2, .06 * SPEED);
+  if (Math.abs(target - sy) < 14) next = target;   // land exactly instead of creeping
   if (Math.abs(target - sy) > .6) w.scrollTo({ top: next, behavior: "instant" });
 }
 
