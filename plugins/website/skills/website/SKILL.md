@@ -47,7 +47,7 @@ Decide which flow applies: **A. new site**, **B. change an existing site**, **C.
 
 ## C. Deploy
 
-1. Ask for the address name once, suggesting the folder slug: "주소를 무엇으로 할까요? 예: cafe-ondo → cafe-ondo.vercel.app". Lowercase letters, numbers, `-` only.
+1. If `<dir>/.studio/deployed.json` exists, the site was deployed before: reuse its `project` name and do not ask again. Otherwise ask for the address name once, suggesting the folder slug: "주소를 무엇으로 할까요? 예: cafe-ondo → cafe-ondo.vercel.app". Lowercase letters, numbers, `-` only.
 2. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/deploy.js" "<dir>" <name>`.
 3. Exit code 2 (`NOT_LOGGED_IN`): run `npx --yes vercel@latest login` in the background, read its output, and give the user the link/code it prints: "브라우저에서 Vercel 로그인 후 승인 버튼을 눌러 주세요. 계정이 없으면 같은 화면에서 무료로 가입할 수 있습니다." Never type passwords or codes for them. When login finishes, run deploy again.
 4. On success give the user the address the script printed (`사이트 주소: …`). Visitors see only the finished site — the cursors are just for the person building it. If the name was taken, Vercel gives another address — show the one the script printed and say why.
