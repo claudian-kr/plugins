@@ -1,6 +1,6 @@
 # claudian 플러그인
 
-[claudian.kr](https://claudian.kr)에서 만든 클로드 코드 플러그인입니다. 무료로 쓸 수 있어요.
+[claudian.kr](https://claudian.kr)에서 만든 클로드 코드 플러그인입니다. 무료로 쓸 수 있습니다.
 
 ## 설치
 
