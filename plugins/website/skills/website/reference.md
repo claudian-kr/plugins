@@ -2,7 +2,9 @@
 
 A site folder:
 ```
-site.json          { "title", "description", "lang", "sections": ["nav", "hero", …, "footer"] }
+site.json          { "title", "description", "lang", "sections": ["nav", "hero", …, "footer"],
+                     "pages": { "<id>": { "title", "sections": [...] } }   ← only for multi-page sites
+                     "studio": false                                      ← only when the studio is off }
 theme.css          design tokens + shared classes (owned by the lead)
 sections/<id>.html one file per section — an HTML fragment, no <html>/<body>
 objects/<name>.js  one 3D object per file
@@ -16,6 +18,7 @@ node "<PLUGIN>/studio/say.js" --site "<dir>" "<your name>" <target> start "<짧�
 … write the file …
 node "<PLUGIN>/studio/say.js" --site "<dir>" "<your name>" <target> done
 ```
+Skip both say.js lines when your brief says `studio: off`.
 `<target>` = section id, `theme`, or `3d:<name>`. Always `start` before writing — the studio gives the file to the agent that claimed it, and that cursor then drags, types and paints it on screen. Write each file in one go (one Write), not in many small edits.
 
 ## theme.css
@@ -35,6 +38,7 @@ Available from base.css: `.wrap` (centered container), `.band` (section padding)
 - Put text directly inside elements (`<h2>`, `<p>`, `<a class="btn">`, `<li>`, `<span>`). Each element with its own text is typed by the cursor.
 - Cards, panels, swatches: use `<article>`, `.card`, `.chip`, `.stat`, or add `data-box` — the cursor drags these out as boxes before typing inside.
 - No external images. Use type, CSS gradients/shapes, and 3D objects for visuals.
+- Links: one-page site → `href="#<section id>"`. Multi-page site → `href="<page id>.html"`, home `href="index.html"`, a section on another page `href="index.html#<id>"`. Every button and menu item must go somewhere real; if there is no destination yet, leave the button out.
 - 3D slot: `<div class="hero-obj" data-3d="bottle" data-motion="float follow" data-color="#D9A55B"></div>`, and give it a height in the section style (e.g. `height:min(70vh,600px)`). Put the 3D element first in the markup and place it with CSS grid if it should appear on the right — then the 3D agent can start early.
 - Copy: short, concrete, brand voice. No fake reviews, awards, statistics or personal data. No placeholder text like "[주소를 입력해 주세요]" — if a fact is unknown, leave that element out.
 

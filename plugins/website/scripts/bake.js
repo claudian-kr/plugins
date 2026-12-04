@@ -23,17 +23,23 @@ copyDir(SITE, OUT);
 
 // sections are baked into index.html so the page shows up at once
 const cfg = JSON.parse(fs.readFileSync(path.join(SITE, "site.json"), "utf8"));
-const slots = (cfg.sections || []).map(id => {
+const tpl = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+function bake(sections, title, file) {
+const slots = (sections || []).map(id => {
   const f = path.join(SITE, "sections", id + ".html");
   const html = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
   const tag = id === "nav" ? "header" : id === "footer" ? "footer" : "section";
   return `<${tag} data-sec="${esc(id)}" class="slot">\n${html}\n</${tag}>`;
 }).join("\n");
-let index = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
-index = index.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(cfg.title || "")}</title>`)
+let index = tpl;
+index = index.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title || "")}</title>`)
   .replace(/<html lang="[^"]*"/, `<html lang="${esc(cfg.lang || "ko")}"`)
   .replace(/<div id="app"><\/div>/, `<div id="app" data-baked>\n${slots}\n</div>`);
 if (cfg.description) index = index.replace("</title>", `</title>\n<meta name="description" content="${esc(cfg.description)}">`);
-fs.writeFileSync(path.join(OUT, "index.html"), index);
+fs.writeFileSync(path.join(OUT, file), index);
+}
+bake(cfg.sections, cfg.title, "index.html");
+const pages = Object.entries(cfg.pages || {});
+for (const [id, pg] of pages) bake(pg.sections, pg.title ? `${pg.title} — ${cfg.title || ""}` : cfg.title, id + ".html");
 
-console.log(`baked → ${OUT}  (${(cfg.sections || []).length} sections)`);
+console.log(`baked → ${OUT}  (${(cfg.sections || []).length} sections${pages.length ? `, ${pages.length + 1} pages` : ""})`);

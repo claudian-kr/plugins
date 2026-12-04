@@ -227,7 +227,22 @@ function onSite(type, d) {
   if (type === "section") give(agentFor(d.id), { kind: "section", ...d });
   else if (type === "object") give(agentFor("3d:" + d.name), { kind: "object", el: d.el });
 }
+/* multi-page sites: when an agent starts on a section that only another page shows, open that page */
+async function followPage(target) {
+  if (targetEl(target) || target === "theme") return;
+  let cfg; try { cfg = await (await fetch("/site/site.json?t=" + Date.now())).json(); } catch { return; }
+  const id = target.replace(/^3d:/, ""), pages = cfg.pages || {};
+  const has = (list, s) => (list || []).includes(s);
+  let page = null;
+  if (has(cfg.sections, id)) page = "";
+  else for (const [p, v] of Object.entries(pages)) if (has(v.sections, id)) { page = p; break; }
+  if (page == null) return;
+  const want = page ? `/site/${encodeURIComponent(page)}.html` : "/site/";
+  const w = win(); if (!w || w.location.pathname === want || (page === "" && /\/site\/(index\.html)?$/.test(w.location.pathname))) return;
+  frame.src = want + "?build";
+}
 function onAgent(m) {
+  if (m.state === "start" && m.target) followPage(m.target);
   if (m.state === "view") { const el = targetEl(m.target); if (el) cam.manual = Math.max(0, el.getBoundingClientRect().top + win().scrollY - (m.note === "top" ? 0 : 40)); return; }
   const a = agents.get(m.agent) || makeAgent(m.agent);
   if (m.state === "start") { lastOwner.set(m.target, a.name); if (m.target.startsWith("3d:")) lastOwner.set("3d:*", a.name); a.target = m.target; a.note = m.note || ""; a.wantsDone = false; a.leaving = 0; if (!a.busy) say(a, a.note); }
@@ -277,6 +292,12 @@ function paintAt(a) {
 function installHook() {
   const w = win(); if (!w || w.__siteHook || !w.document || w.document.readyState === "loading") return;
   w.__siteHook = onSite; (w.__siteQ || []).splice(0).forEach(([t, d]) => onSite(t, d));
+  // reopening an existing site (or another page of it): the theme is already written, so new sections can be painted
+  if (!themeReady) fetch("/site/theme.css?t=" + Date.now()).then(r => r.text()).then(css => {
+    if (themeReady || css.replace(/\/\*[\s\S]*?\*\//g, "").trim().length < 40) return;
+    themeReady = true;
+    if (pendingPaint.length) { const painter = agentFor("theme"); pendingPaint.splice(0).forEach(el => el.isConnected && give(painter, { kind: "paint", el })); }
+  }).catch(() => {});
 }
 
 function camera() {

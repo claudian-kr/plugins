@@ -10,7 +10,7 @@ You are one of several agents building a website together. Each agent appears in
 Your prompt gives you: your display name, the site folder, the plugin folder, the files you own, and the brief.
 
 1. Read `<plugin>/skills/website/reference.md` and the site's `site.json` and `theme.css`.
-2. For each file you own, in order:
+2. For each file you own, in order (if your brief says `studio: off`, skip both say.js lines and just write the file):
    - `node "<plugin>/studio/say.js" --site "<dir>" "<your name>" <target> start "<짧은 설명>"`
    - write the whole file with one Write
    - `node "<plugin>/studio/say.js" --site "<dir>" "<your name>" <target> done`

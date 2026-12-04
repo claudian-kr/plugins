@@ -82,6 +82,9 @@ const server = http.createServer((req, res) => {
     let f = path.join(SITE, url.slice(6));
     if (!f.startsWith(SITE)) { res.writeHead(403); return res.end(); }
     if (url.endsWith("/")) f = path.join(f, "index.html");
+    // a page listed in site.json "pages" has no file of its own while building: serve the template
+    const pg = url.match(/^\/site\/([^/]+)\.html$/);
+    if (pg && !fs.existsSync(f)) { try { if ((JSON.parse(fs.readFileSync(path.join(SITE, "site.json"), "utf8")).pages || {})[pg[1]]) f = path.join(SITE, "index.html"); } catch {} }
     return serveFile(res, f);
   }
   res.writeHead(404); res.end();

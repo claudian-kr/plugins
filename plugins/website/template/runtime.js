@@ -16,6 +16,10 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const emit = (type, d) => window.__siteHook ? window.__siteHook(type, d) : (window.__siteQ ||= []).push([type, d]);
 if (BUILD) document.documentElement.classList.add("building");
 let cfg = { sections: [] };
+/* pages: index.html shows site.json "sections"; <id>.html shows site.json "pages"[id].sections */
+const PAGE = (() => { const m = location.pathname.match(/\/([^/]+?)\.html$/); return m && m[1] !== "index" ? decodeURIComponent(m[1]) : null; })();
+const pageOf = () => (PAGE && cfg.pages && cfg.pages[PAGE]) || null;
+const wanted = () => (pageOf() || cfg).sections || [];
 
 /* ---------- sections ---------- */
 const slot = id => app.querySelector(`[data-sec="${CSS.escape(id)}"]`);
@@ -23,9 +27,10 @@ const skeleton = id => `<div class="sk sk-${id === "nav" ? "nav" : "block"}"><i>
 
 async function loadConfig() {
   try { cfg = await (await fetch(src("site.json") + bust())).json(); } catch { cfg = { sections: [] }; }
-  document.title = cfg.title || "새 사이트";
+  const pg = pageOf();
+  document.title = pg && pg.title ? `${pg.title} — ${cfg.title || ""}` : cfg.title || "새 사이트";
   if (cfg.lang) document.documentElement.lang = cfg.lang;
-  const want = cfg.sections || [];
+  const want = wanted();
   [...app.children].forEach(el => { if (!want.includes(el.dataset.sec)) el.remove(); });
   want.forEach((id, i) => {
     let el = slot(id);
@@ -48,7 +53,7 @@ async function loadSection(id, animate = true) {
 }
 
 /* only sections that are not on the page yet get loaded */
-async function reloadAll(animate = true) { await loadConfig(); await Promise.all((cfg.sections || []).map(id => slot(id).classList.contains("empty") ? loadSection(id, animate) : null)); }
+async function reloadAll(animate = true) { await loadConfig(); await Promise.all(wanted().map(id => slot(id).classList.contains("empty") ? loadSection(id, animate) : null)); }
 function reloadCss(name) {
   document.querySelectorAll('link[rel="stylesheet"]').forEach(l => {
     const orig = l.dataset.src || (l.dataset.src = (l.getAttribute("href") || "").split("?")[0]);
@@ -236,6 +241,6 @@ requestAnimationFrame(frame);
 
 async function reloadObject(name) { built.delete(name); for (const o of objs) if (o.name === name) { o.animate = true; await loadModel(o); } }
 
-window.__site = { BUILD, reloadAll, loadConfig, loadSection, reloadCss, reloadObject, build3D };
+window.__site = { BUILD, PAGE, reloadAll, loadConfig, loadSection, reloadCss, reloadObject, build3D };
 if (app.hasAttribute("data-baked") && !BUILD) { [...app.children].forEach(el => { mount3D(el, false); observeReveal(el); }); }
 else { if (app.hasAttribute("data-baked")) app.innerHTML = ""; reloadAll(false); }
