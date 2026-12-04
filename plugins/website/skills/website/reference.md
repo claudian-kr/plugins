@@ -36,6 +36,7 @@ Available from base.css: `.wrap` (centered container), `.band` (section padding)
 - Start with a `<style>` block for this section's own CSS (scope selectors under a section class, e.g. `.hero …`). Never edit theme.css from a section.
 - Then the markup, usually `<div class="wrap band <id>"> … </div>`. `nav` and `footer` use `.wrap` without `.band`.
 - Put text directly inside elements (`<h2>`, `<p>`, `<a class="btn">`, `<li>`, `<span>`). Each element with its own text is typed by the cursor.
+- Layout: follow the arrangement the brief gives this section. Vary widths, alignment and scale (one large item next to two small, text pinned to one side, offset or overlapping blocks, full-bleed bands). Do not default to a row of equal cards; use equal cards only when the items are truly equal (e.g. a price list) and the brief allows it.
 - Cards, panels, swatches: use `<article>`, `.card`, `.chip`, `.stat`, or add `data-box` — the cursor drags these out as boxes before typing inside.
 - No external images. Use type, CSS gradients/shapes, and 3D objects for visuals.
 - Links: one-page site → `href="#<section id>"`. Multi-page site → `href="<page id>.html"`, home `href="index.html"`, a section on another page `href="index.html#<id>"`. Every button and menu item must go somewhere real; if there is no destination yet, leave the button out.

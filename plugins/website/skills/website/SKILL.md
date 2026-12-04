@@ -38,14 +38,14 @@ A site is one page by default: every section stacks on `index.html`, and menu li
 3. **Open the studio before writing anything** (so the user watches the whole build). Skip this step when the studio is off (see above). Start it with the Bash tool in the background (`run_in_background: true`):
    `node "${CLAUDE_PLUGIN_ROOT}/studio/server.js" "<dir>" --open`
    Read its first output line (`STUDIO http://localhost:PORT`) and tell the user: "브라우저에 작업 화면이 열렸습니다. 커서들이 사이트를 만드는 모습을 보실 수 있습니다." with the URL.
-4. **Plan** 6–9 sections (nav first, footer last) and 1–3 3D objects. Write `site.json` (title, description, lang, sections, and `pages` only if the site has several pages). Empty sketch slots appear in the studio right away.
+4. **Plan** 6–9 sections (nav first, footer last) and 1–3 3D objects. Decide the layout from this brand, not from a default template: pick one layout idea for the whole site (e.g. a photo-like full-bleed first screen, an editorial column with big type, an asymmetric split, a horizontal scroll strip, a big numbered list) and give each section its own arrangement so no two neighbouring sections share the same pattern. Avoid the stock pattern "centered hero → three equal cards → centered text". If the user described a layout or gave a reference site, follow that instead. Write `site.json` (title, description, lang, sections, and `pages` only if the site has several pages). Empty sketch slots appear in the studio right away.
 5. **Theme first (you, as "디자인").**
    `node "${CLAUDE_PLUGIN_ROOT}/studio/say.js" --site "<dir>" "디자인" theme start "색·서체 정하는 중"` → write `theme.css` (tokens + shared classes only) → `... "디자인" theme done`.
 6. **Build in parallel.** In ONE message, launch several `website:builder` subagents with the Agent tool — one per group of 1–3 sections, plus one per 3D object. Give each:
    - its display name (Korean role, unique, short: 기획, 카피, 레이아웃, 개발, 3D, 3D-2 …)
    - the absolute site dir and `${CLAUDE_PLUGIN_ROOT}` path
    - exactly which files it owns (`sections/<id>.html` or `objects/<name>.js`) — no two agents own the same file, nobody but you edits `theme.css` or `site.json`
-   - the brief: brand, tone, copy direction, the theme tokens/classes you defined, and for 3D: the object description, color, and the `data-3d` name the section uses
+   - the brief: brand, tone, copy direction, the layout you chose for its sections, the theme tokens/classes you defined, and for 3D: the object description, color, and the `data-3d` name the section uses
    - for a multi-page site: which page each section is on and the exact link targets (`collection.html`, `index.html#story`)
    - `studio: off` when the studio is off
    Put a section that hosts a 3D object and that object's agent in the same batch.
