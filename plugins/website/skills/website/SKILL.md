@@ -61,6 +61,7 @@ A site is one page by default: every section stacks on `index.html`, and menu li
 - Every edit is wrapped (studio on): `say.js ... <name> <target> start "<what>"` → edit → `say.js ... done`. Targets: section id, `theme`, or `3d:<name>`.
 - New section: add it to `site.json` first, then write its file.
 - Changing an object: rewrite `objects/<name>.js`; the studio prints it again.
+- Motion on text, buttons, menus or numbers (Anime.js, Motion, count-up): add a `<script type="module">` to that section — see "Motion" in reference.md.
 - Motions on a 3D element: `data-motion` = any of `float` (rises in and fades out while scrolling past), `spin` (spins in when it appears), `scroll` (turns with scrolling), `follow` (turns toward the mouse / phone tilt). Combine freely.
 
 ## C. Deploy

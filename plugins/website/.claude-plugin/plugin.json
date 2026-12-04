@@ -1,6 +1,6 @@
 {
   "name": "website",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "말로 설명하면 AI 에이전트 여러 명이 커서로 웹사이트를 함께 만들고, 3D 오브제까지 넣어 Vercel에 배포합니다.",
   "author": { "name": "claudian", "url": "https://claudian.kr" },
   "homepage": "https://claudian.kr"

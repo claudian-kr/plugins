@@ -50,6 +50,24 @@ async function loadSection(id, animate = true) {
   else if (!BUILD) { el.classList.add("fresh"); setTimeout(() => el.classList.remove("fresh"), 1200); }
   else el.__painted = true;
   mount3D(el, animate); observeReveal(el);
+  if (BUILD && animate) whenBuilt(el, () => runScripts(el)); else runScripts(el);
+}
+
+/* <script> tags in a section (motion libraries etc.) do not run when inserted with innerHTML, so run them again.
+   While the cursors are still building the section, wait until every block is made. */
+function runScripts(el) {
+  el.querySelectorAll("script").forEach(old => {
+    const s = document.createElement("script");
+    for (const a of old.attributes) s.setAttribute(a.name, a.value);
+    s.textContent = old.textContent;
+    old.replaceWith(s);
+  });
+}
+function whenBuilt(el, fn) {
+  const ready = () => !el.isConnected || (!el.classList.contains("raw") && !el.querySelector(".bq"));
+  if (ready()) return fn();
+  const mo = new MutationObserver(() => { if (ready()) { mo.disconnect(); if (el.isConnected) fn(); } });
+  mo.observe(el, { subtree: true, attributes: true, attributeFilter: ["class"] });
 }
 
 /* only sections that are not on the page yet get loaded */
