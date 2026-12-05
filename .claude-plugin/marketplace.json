@@ -1,8 +1,22 @@
 {
   "name": "claudian",
-  "owner": { "name": "claudian", "url": "https://claudian.kr" },
-  "metadata": { "description": "클로디언(claudian.kr)이 만든 무료 클로드 코드 플러그인 모음" },
+  "owner": {
+    "name": "claudian",
+    "url": "https://claudian.kr"
+  },
+  "metadata": {
+    "description": "클로디언(claudian.kr)이 만든 무료 클로드 코드 플러그인 모음"
+  },
   "plugins": [
-    { "name": "website", "source": "./plugins/website", "description": "웹사이트 제작팩 — 말로 설명하면 AI 에이전트 여러 명이 커서로 사이트를 만들고 Vercel에 배포합니다" }
+    {
+      "name": "website",
+      "source": "./plugins/website",
+      "description": "웹사이트 제작팩 — 말로 설명하면 AI 에이전트 여러 명이 커서로 사이트를 만들고 Vercel에 배포합니다"
+    },
+    {
+      "name": "saver",
+      "source": "./plugins/saver",
+      "description": "토큰 절약팩 — 한국어 답변을 단답으로 극한까지 줄이고, 토큰이 어디에 쓰이는지 보여 줍니다"
+    }
   ]
 }

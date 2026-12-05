@@ -1,0 +1,7 @@
+{
+  "name": "saver",
+  "version": "0.1.0",
+  "description": "클로드 토큰 절약팩. 한국어 답변을 단답으로 극한까지 줄이고, 토큰이 어디에 많이 쓰이는지 보여 줍니다.",
+  "author": { "name": "claudian", "url": "https://claudian.kr" },
+  "homepage": "https://claudian.kr"
+}
